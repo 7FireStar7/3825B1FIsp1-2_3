@@ -14,6 +14,7 @@ TVector<ValType>::TVector(int s, int si) : Size(s), StartIndex(si)
         throw std::invalid_argument("Invalid vector start index");
     }
 
+    // Обычный new[] сообщает о нехватке памяти через std::bad_alloc.
     pVector = new ValType[Size - StartIndex]{};
 }
 
@@ -158,18 +159,23 @@ TMatrix<ValType>::TMatrix(const TMatrix &mt) : TVector<TVector<ValType>>(mt)
 
 template <class ValType>
 TMatrix<ValType>::TMatrix(const TVector<TVector<ValType>> &mt)
-    : TVector<TVector<ValType>>(mt)
-{
-    const int size = this->Size;
-    if (size > MAX_MATRIX_SIZE || this->StartIndex != 0) {
-        throw std::invalid_argument("Invalid matrix dimensions");
-    }
-    for (int i = 0; i < size; ++i) {
-        const auto& row = this->pVector[i];
-        if (row.GetSize() != size || row.GetStartIndex() != i) {
-            throw std::invalid_argument("Invalid triangular matrix row");
+    : TVector<TVector<ValType>>([&mt]() -> const TVector<TVector<ValType>>& {
+        const int size = mt.GetSize();
+        if (size <= 0 || size > MAX_MATRIX_SIZE || mt.GetStartIndex() != 0) {
+            throw std::invalid_argument("Invalid matrix dimensions");
         }
-    }
+        for (int i = 0; i < size; ++i) {
+            const auto& row = mt[i];
+            if (row.GetSize() != size) {
+                throw std::invalid_argument("Invalid matrix row size");
+            }
+            if (row.GetStartIndex() != i) {
+                throw std::invalid_argument("Invalid matrix row start index");
+            }
+        }
+        return mt;
+    }())
+{
 }
 
 template <class ValType>

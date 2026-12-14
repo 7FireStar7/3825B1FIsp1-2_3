@@ -77,17 +77,58 @@ TEST(Matrix, ConvertsVectorOfTriangularRows)
     EXPECT_EQ(matrix[1][1], 7);
 }
 
-TEST(Matrix, RejectsInvalidTriangularRows)
+TEST(Matrix, RejectsRowSizeDifferentFromMatrixOrder)
+{
+    TVector<TVector<int>> rows(3);
+    for (int i = 0; i < 3; ++i) {
+        rows[i] = TVector<int>(3, i);
+    }
+
+    rows[0] = TVector<int>(2, 0);
+    EXPECT_THROW(static_cast<void>(TMatrix<int>(rows)), std::invalid_argument);
+
+    rows[0] = TVector<int>(3, 0);
+    rows[2] = TVector<int>(4, 2);
+    EXPECT_THROW(static_cast<void>(TMatrix<int>(rows)), std::invalid_argument);
+}
+
+TEST(Matrix, RejectsWrongRowStartIndex)
 {
     TVector<TVector<int>> rows(2);
     rows[0] = TVector<int>(2);
-    rows[1] = TVector<int>(3, 1);
-    EXPECT_THROW(static_cast<void>(TMatrix<int>(rows)), std::invalid_argument);
     rows[1] = TVector<int>(2, 0);
     EXPECT_THROW(static_cast<void>(TMatrix<int>(rows)), std::invalid_argument);
+}
 
+TEST(Matrix, RejectsInvalidOuterVector)
+{
     const TVector<TVector<int>> shiftedRows(2, 1);
     EXPECT_THROW(static_cast<void>(TMatrix<int>(shiftedRows)), std::invalid_argument);
+
+    const TVector<TVector<int>> tooManyRows(MAX_MATRIX_SIZE + 1);
+    EXPECT_THROW(static_cast<void>(TMatrix<int>(tooManyRows)), std::invalid_argument);
+}
+
+TEST(Matrix, ValidatesAllRowsBeforeCopyingElements)
+{
+    struct Element {
+        bool rejectCopy = false;
+
+        Element& operator=(const Element& other)
+        {
+            if (other.rejectCopy) {
+                throw std::logic_error("Element was copied before validation");
+            }
+            return *this;
+        }
+    };
+
+    TVector<TVector<Element>> rows(2);
+    rows[0] = TVector<Element>(2, 0);
+    rows[1] = TVector<Element>(3, 1);
+    rows[0][0].rejectCopy = true;
+
+    EXPECT_THROW(static_cast<void>(TMatrix<Element>(rows)), std::invalid_argument);
 }
 
 TEST(Matrix, AddsAndSubtractsAllStoredElements)
