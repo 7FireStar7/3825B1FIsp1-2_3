@@ -1,5 +1,7 @@
 #include "pch.h"
 #include "../Lab2/matrix.h"
+#include <memory>
+#include <new> //для проверки выделения памяти (правки для PR18)
 
 //тесты на создание
 
@@ -279,6 +281,42 @@ TEST(tvector, negative_size_throws) {
     EXPECT_THROW(TVector<int>(-5), std::invalid_argument);
 }
 
+TEST(tvector, copy_allocation_error) {
+    struct test_value {
+        std::shared_ptr<int> data;
+        bool fail_copy = false;
+
+        test_value& operator=(const test_value& v) {
+            if (v.fail_copy) {
+                throw std::bad_alloc();
+            }
+
+            data = v.data;
+            return *this;
+        }
+    };
+
+    TVector<test_value> v(3, 1);
+    v[1].data = std::make_shared<int>(10);
+    v[2].fail_copy = true;
+
+    TVector<test_value> result(2);
+    result[0].data = std::make_shared<int>(20);
+    result[1].data = std::make_shared<int>(30);
+
+    EXPECT_THROW(static_cast<TVector<test_value>>(v), std::bad_alloc);
+    EXPECT_EQ(1, v[1].data.use_count());
+
+    EXPECT_THROW(result = v, std::bad_alloc);
+    EXPECT_EQ(1, v[1].data.use_count());
+    ASSERT_EQ(2, result.GetSize());
+    ASSERT_EQ(0, result.GetStartIndex());
+    ASSERT_TRUE(result[0].data);
+    ASSERT_TRUE(result[1].data);
+    EXPECT_EQ(20, *result[0].data);
+    EXPECT_EQ(30, *result[1].data);
+}
+
 //тесты на матрицы
 
 //тесты на создание
@@ -450,4 +488,53 @@ TEST(tmatrix, size_mismatch_throws) {
 
     EXPECT_THROW(a + b, std::invalid_argument);
     EXPECT_THROW(a - b, std::invalid_argument);
+}
+
+//тесты на преобразование
+
+TEST(tmatrix, convert_valid_rows) {
+    TVector<TVector<int>> mt(2);
+    mt[0] = TVector<int>(2, 0);
+    mt[1] = TVector<int>(2, 1);
+    mt[0][0] = 4;
+    mt[0][1] = 5;
+    mt[1][1] = 6;
+
+    TMatrix<int> result(mt);
+    mt[1][1] = 99;
+
+    EXPECT_EQ(2, result.GetSize());
+    EXPECT_EQ(4, result[0][0]);
+    EXPECT_EQ(5, result[0][1]);
+    EXPECT_EQ(6, result[1][1]);
+}
+
+TEST(tmatrix, convert_oversized_data) {
+    TVector<TVector<int>> mt(MAX_MATRIX_SIZE + 1);
+
+    EXPECT_THROW(static_cast<TMatrix<int>>(mt), std::invalid_argument);
+}
+
+TEST(tmatrix, convert_wrong_start) {
+    TVector<TVector<int>> mt(2, 1);
+    mt[1] = TVector<int>(2, 1);
+
+    EXPECT_THROW(static_cast<TMatrix<int>>(mt), std::invalid_argument);
+}
+
+TEST(tmatrix, convert_wrong_size) {
+    TVector<TVector<int>> mt(3);
+    mt[0] = TVector<int>(3, 0);
+    mt[1] = TVector<int>(3, 1);
+    mt[2] = TVector<int>(4, 2);
+
+    EXPECT_THROW(static_cast<TMatrix<int>>(mt), std::invalid_argument);
+}
+
+TEST(tmatrix, convert_wrong_offset) {
+    TVector<TVector<int>> mt(2);
+    mt[0] = TVector<int>(2, 0);
+    mt[1] = TVector<int>(2, 0);
+
+    EXPECT_THROW(static_cast<TMatrix<int>>(mt), std::invalid_argument);
 }

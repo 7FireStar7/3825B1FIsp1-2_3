@@ -22,8 +22,15 @@ TVector<ValType>::TVector(const TVector<ValType>& v) {
     StartIndex = v.StartIndex;
     int count = Size - StartIndex;
     pVector = new ValType[count];
-    for (int i = 0; i < count; i++) {
-        pVector[i] = v.pVector[i];
+
+    try {
+        for (int i = 0; i < count; i++) {
+            pVector[i] = v.pVector[i];
+        }
+    }
+    catch (...) {
+        delete[] pVector;
+        throw;
     }
 }
 
@@ -51,18 +58,15 @@ const ValType& TVector<ValType>::operator[](int pos) const {
 template <class ValType>
 TVector<ValType>& TVector<ValType>::operator=(const TVector<ValType>& v) {
     if (this != &v) {
-        int new_count = v.Size - v.StartIndex;
-        if (Size - StartIndex != new_count) {
-            ValType* new_vector = new ValType[new_count]; //сначала выделяем, потом удаляем старое
-            delete[] pVector;
-            pVector = new_vector;
-        }
+        TVector<ValType> copy(v);
+        ValType* old_vector = pVector;
+
+        pVector = copy.pVector;
+        copy.pVector = old_vector;
         Size = v.Size;
         StartIndex = v.StartIndex;
-        for (int i = 0; i < new_count; i++) {
-            pVector[i] = v.pVector[i];
-        }
     }
+
     return *this;
 }
 
@@ -169,7 +173,20 @@ TMatrix<ValType>::TMatrix(const TMatrix<ValType>& mt) : TVector<TVector<ValType>
 }
 
 template <class ValType>
-TMatrix<ValType>::TMatrix(const TVector<TVector<ValType>>& mt) : TVector<TVector<ValType>>(mt) {
+TMatrix<ValType>::TMatrix(const TVector<TVector<ValType>>& mt)
+    : TVector<TVector<ValType>>(check_matrix_size(mt.GetSize())) {
+    if (mt.GetStartIndex() != 0) {
+        throw std::invalid_argument("TMatrix: invalid start index");
+    }
+
+    for (int i = 0; i < this->Size; i++) {
+        const TVector<ValType>& row = mt[i];
+        if (row.GetSize() != this->Size || row.GetStartIndex() != i) {
+            throw std::invalid_argument("TMatrix: invalid row");
+        }
+    }
+
+    TVector<TVector<ValType>>::operator=(mt);
 }
 
 template <class ValType>
