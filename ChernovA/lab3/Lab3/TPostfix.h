@@ -274,22 +274,30 @@ public:
             double left = numbers.top();
             numbers.pop();
 
+            double result;
+
             if (op == '+') {
-                numbers.push(left + right);
+                result = left + right;
             }
             else if (op == '-') {
-                numbers.push(left - right);
+                result = left - right;
             }
             else if (op == '*') {
-                numbers.push(left * right);
+                result = left * right;
             }
             else {
                 if (right == 0) {
                     throw std::domain_error("Division by zero");
                 }
 
-                numbers.push(left / right);
+                result = left / right;
             }
+
+            if (!std::isfinite(result)) {
+                throw std::out_of_range("Result is too large");
+            }  //проверяем результат перед добавлением в стек
+
+            numbers.push(result);
         }
 
         return numbers.top();

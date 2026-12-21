@@ -404,3 +404,9 @@ TEST(tpostfix, exp_overflow_throws) {
 
     EXPECT_THROW(calculator.calculate(), std::out_of_range);
 }
+
+TEST(tpostfix, mul_overflow_throws) {
+    TPostfix calculator("exp(500) * exp(500)");
+
+    EXPECT_THROW(calculator.calculate(), std::out_of_range);
+}
